@@ -1,0 +1,144 @@
+```{r}
+
+```
+
+---
+title: "index.MD"
+author: "Gregory Santamaria"
+format: html
+lang: es
+toc: true
+theme: yeti
+---
+
+```{r}
+#| label: cargar-paquetes
+#| mesagge: false
+#| warning: false
+#| echo: false
+
+library(tidyverse)
+library(plotly)
+library(terra)
+library(sf)
+library(tmap)
+library(DT)
+
+```
+
+```{r}
+#| label: cargar-datos
+#| mesagge: false
+#| echo: false
+
+
+# Lectura de un archivo CSV con registros de presencia de félidos en Costa Rica
+felidos <- st_read(
+  "https://raw.githubusercontent.com/gf0604-procesamientodatosgeograficos/2026-i/refs/heads/main/datos/gbif/felidos.csv",
+  options = c(
+    "X_POSSIBLE_NAMES=decimalLongitude", # columna de longitud decimal
+    "Y_POSSIBLE_NAMES=decimalLatitude"   # columna de latitud decimal
+  ),
+  quiet = TRUE
+)
+
+#asignar crs
+st_crs(felidos) <- 4326
+
+
+#Cargar los datos de altitud
+altitud <- rast("altitud.tif")
+```
+
+# lista de registro de presencia
+
+```{r}
+#| label:  mostrar-tablas-dt
+#| warning: false
+#| message: false
+#| code-fold: true
+
+felidos |> 
+  select(species, eventDate, stateProvince, locality, decimalLatitude, decimalLongitude) |>
+  datatable(
+    colnames = c("Especies", "Fecha", "Provincia", "Localidad", "Lonitud", "Latitud", "Geometria"),
+    options = list(
+      pagelength = 5
+    )
+  )
+
+```
+
+```         
+```
+# Cantidad de registro por especie
+
+```{r}
+#| label:  registro-x-especie
+#| warning: false
+#| message: false
+#| code-fold: true
+
+g <-
+felidos |>
+  ggplot(aes(x = fct_infreq(species))) +
+  geom_bar(col = "black", fill = "orange") +
+  xlab("Especie") +
+  ylab("Cantidad de observaciones")
+
+ggplotly(g)
+```
+
+# Distribucion de registro de presencia en altitudes
+
+```{r}
+#| label: mapa
+#| warning: false
+#| message: false
+#| code-fold: true
+
+# Especificar el modo interactivo
+tmap_mode("view")
+
+# Definir el mapa de provincias y registros de félidos
+mapa_altitud_provincias_felidos <-
+  
+  # Especificar el centro y el nivel inicial de zoom
+  tm_view(
+    set_view = c(lon = -84.2, lat = 9.6, zoom = 7)
+  ) +
+  
+  # Altitud
+  tm_shape(altitud, name = "Altitud") +
+  tm_raster(
+    col.scale = tm_scale_continuous(values = c("green", "yellow", "brown", "gray")),
+    col.legend = tm_legend(title = "Altitud (m)")
+  ) +
+  
+  
+  # Félidos (puntos)
+  tm_shape(felidos, name = "Félidos") +
+  tm_dots(
+    fill = "species",
+    fill.scale = tm_scale(values = "brewer.set1"),   # paleta Set1
+    fill.legend = tm_legend(title = "Especie"),       # título de la leyenda
+    
+    # Otras propiedades visuales
+    size = 0.5,
+    id = "species",
+    popup.vars = c(
+      "Localidad" = "locality",
+      "Fecha" = "eventDate",
+      "Fuente" = "institutionCode"
+    )
+  ) +
+  
+  # Definir la escala gráfica
+  tm_scalebar(position = c("left", "bottom"))
+
+# Mostrar el mapa
+mapa_altitud_provincias_felidos
+
+
+```
+
